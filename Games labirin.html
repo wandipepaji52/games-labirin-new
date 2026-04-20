@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maze Love Story</title>
+
+<style>
+body {
+    margin:0;
+    font-family:Arial;
+    background:#050505;
+    overflow:hidden;
+    color:white;
+}
+
+/* ===== SCREEN UI ===== */
+.screen {
+    position:absolute;
+    width:100%;
+    height:100%;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    background: radial-gradient(#1a001a,#000);
+    text-align:center;
+}
+
+.hidden { display:none; }
+
+h1 { color:pink; }
+
+/* ===== BUTTON ===== */
+button {
+    padding:12px 20px;
+    margin:8px;
+    border:none;
+    border-radius:10px;
+    background:pink;
+    cursor:pointer;
+    font-size:16px;
+}
+
+/* ===== CANVAS ===== */
+canvas {
+    display:none;
+    background:#111;
+    margin:auto;
+}
+
+/* ===== CONTROL ===== */
+#controls {
+    position:fixed;
+    bottom:10px;
+    width:100%;
+    display:none;
+}
+
+.btn {
+    width:60px;
+    height:60px;
+    border-radius:50%;
+    margin:5px;
+    background:#333;
+    color:white;
+    font-size:18px;
+}
+
+/* ===== CUTSCENE ===== */
+#storyText {
+    max-width:80%;
+    font-size:18px;
+    line-height:1.5;
+    color:#ffb6ff;
+}
+
+/* ===== HEART ===== */
+.heart {
+    position:absolute;
+    color:red;
+    animation: float 3s linear infinite;
+}
+
+@keyframes float {
+    from {transform:translateY(100vh); opacity:1;}
+    to {transform:translateY(-10vh); opacity:0;}
+}
+</style>
+</head>
+
+<body>
+
+<!-- 🎬 STORY INTRO -->
+<div id="story" class="screen">
+    <h1>💖 GAME ADALAH POKOKNYA 💖</h1>
+    <p id="storyText">
+        Alan tersesat di dalam labirin misterius...<br>
+        Sara datang untuk menyelamatkannya...
+    </p>
+    <button onclick="nextStory()">Lanjut</button>
+</div>
+
+<!-- 🎮 MENU -->
+<div id="menu" class="screen hidden">
+    <h1>Pilih Karakter</h1>
+    <button onclick="startGame('Alan')">Alan 👦</button>
+    <button onclick="startGame('Sara')">Sara 👧</button>
+</div>
+
+<!-- 🎮 GAME -->
+<canvas id="game" width="600" height="600"></canvas>
+
+<div id="controls">
+    <button class="btn" onclick="move(0,-1)">⬆</button><br>
+    <button class="btn" onclick="move(-1,0)">⬅</button>
+    <button class="btn" onclick="move(1,0)">➡</button><br>
+    <button class="btn" onclick="move(0,1)">⬇</button>
+</div>
+
+<!-- 💖 WIN CUTSCENE -->
+<div id="win" class="screen hidden">
+    <h1>💘 LOVE YOU 💘</h1>
+    <p id="endText">Sara akhirnya menemukan Alan...</p>
+    <button onclick="location.reload()">Main Lagi</button>
+</div>
+
+<script>
+
+let canvas=document.getElementById("game");
+let ctx=canvas.getContext("2d");
+
+let player={x:1,y:1};
+let monster={x:1,y:1};
+let end={x:1,y:1};
+
+let size=24;
+let maze=[];
+let character="";
+
+let storyStep=0;
+
+/* =========================
+   🎬 STORY MODE
+========================= */
+function nextStory(){
+    storyStep++;
+    if(storyStep===1){
+        document.getElementById("storyText").innerHTML=
+        "Sara mendengar suara Alan meminta bantuan dari dalam labirin...";
+    }
+    else{
+        document.getElementById("story").classList.add("hidden");
+        document.getElementById("menu").classList.remove("hidden");
+    }
+}
+
+/* =========================
+   🗺️ RANDOM MAZE GENERATOR (DFS)
+========================= */
+function generateMaze(w,h){
+    let m=[];
+    for(let y=0;y<h;y++){
+        m[y]=[];
+        for(let x=0;x<w;x++){
+            m[y][x]="#";
+        }
+    }
+
+    function carve(x,y){
+        let dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+        shuffle(dirs);
+
+        for(let d of dirs){
+            let nx=x+d[0]*2;
+            let ny=y+d[1]*2;
+
+            if(ny>0 && ny<h-1 && nx>0 && nx<w-1 && m[ny][nx]==="#"){
+                m[y+d[1]][x+d[0]]=" ";
+                m[ny][nx]=" ";
+                carve(nx,ny);
+            }
+        }
+    }
+
+    m[1][1]=" ";
+    carve(1,1);
+    return m;
+}
+
+function shuffle(a){
+    for(let i=a.length-1;i>0;i--){
+        let j=Math.floor(Math.random()*(i+1));
+        [a[i],a[j]]=[a[j],a[i]];
+    }
+}
+
+/* =========================
+   🎮 START GAME
+========================= */
+function startGame(name){
+    character=name;
+
+    maze=generateMaze(25,25);
+
+    player={x:1,y:1};
+    end={x:23,y:23};
+    monster={x:23,y:1};
+
+    document.getElementById("menu").classList.add("hidden");
+    canvas.style.display="block";
+    document.getElementById("controls").style.display="block";
+
+    draw();
+    setInterval(moveMonster,400);
+}
+
+/* =========================
+   🎨 DRAW GAME
+========================= */
+function draw(){
+    ctx.clearRect(0,0,600,600);
+
+    for(let y=0;y<maze.length;y++){
+        for(let x=0;x<maze[y].length;x++){
+            if(maze[y][x]==="#"){
+                ctx.fillStyle="#fff";
+                ctx.fillRect(x*size,y*size,size,size);
+            }
+        }
+    }
+
+    // player
+    ctx.fillStyle="cyan";
+    ctx.fillRect(player.x*size,player.y*size,size,size);
+
+    // monster
+    ctx.fillStyle="red";
+    ctx.fillRect(monster.x*size,monster.y*size,size,size);
+
+    // end
+    ctx.fillStyle="lime";
+    ctx.fillRect(end.x*size,end.y*size,size,size);
+}
+
+/* =========================
+   🎮 MOVE PLAYER
+========================= */
+function move(dx,dy){
+    let nx=player.x+dx;
+    let ny=player.y+dy;
+
+    if(maze[ny][nx]==" "){
+        player.x=nx;
+        player.y=ny;
+    }
+
+    draw();
+    checkWin();
+    checkLose();
+}
+
+/* =========================
+   👾 MONSTER AI
+========================= */
+function moveMonster(){
+    let dx=0,dy=0;
+
+    if(monster.x<player.x) dx=1;
+    else if(monster.x>player.x) dx=-1;
+
+    if(maze[monster.y][monster.x+dx]==" ") monster.x+=dx;
+
+    if(monster.y<player.y) dy=1;
+    else if(monster.y>player.y) dy=-1;
+
+    if(maze[monster.y+dy][monster.x]==" ") monster.y+=dy;
+
+    draw();
+    checkLose();
+}
+
+/* =========================
+   💀 LOSE
+========================= */
+function checkLose(){
+    if(player.x===monster.x && player.y===monster.y){
+        alert("💀 Kamu tertangkap monster!");
+        location.reload();
+    }
+}
+
+/* =========================
+   💘 WIN
+========================= */
+function checkWin(){
+    if(player.x===end.x && player.y===end.y){
+        document.getElementById("game").style.display="none";
+        document.getElementById("controls").style.display="none";
+        document.getElementById("win").classList.remove("hidden");
+
+        spawnHearts();
+    }
+}
+
+/* =========================
+   💖 HEART EFFECT
+========================= */
+function spawnHearts(){
+    for(let i=0;i<50;i++){
+        let h=document.createElement("div");
+        h.className="heart";
+        h.innerHTML="❤️";
+        h.style.left=Math.random()*100+"vw";
+        h.style.top="100vh";
+        document.body.appendChild(h);
+        setTimeout(()=>h.remove(),3000);
+    }
+}
+
+</script>
+</body>
+</html>
